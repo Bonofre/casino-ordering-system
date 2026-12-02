@@ -52,6 +52,3 @@ npm run dev
 ```
 
 Abrir `http://localhost:3000`.
-
----
-Desarrollado por **Brayan Onofre Calle** · [Portafolio](https://bonofreproyectos.cl)
