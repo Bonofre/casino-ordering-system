@@ -2,8 +2,8 @@
 import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
-  const orderId = params.id
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id: orderId } = await params
 
   try {
     const patch = await req.json()

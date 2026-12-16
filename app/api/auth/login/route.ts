@@ -53,7 +53,7 @@ export async function POST(req: Request) {
 
     // 4) Setea cookies de sesión (httpOnly)
     const isProd = process.env.NODE_ENV === "production"
-    const jar = cookies()
+    const jar = await cookies()
 
     // Principal: ID (lo que usará /api/auth/me)
     jar.set("te_user_id", user.id, {

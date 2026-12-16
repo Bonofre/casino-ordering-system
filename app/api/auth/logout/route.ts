@@ -4,7 +4,7 @@ import { cookies } from "next/headers"
 
 export async function POST() {
   try {
-    const jar = cookies()
+    const jar = await cookies()
     const base = {
       path: "/",
       httpOnly: true,

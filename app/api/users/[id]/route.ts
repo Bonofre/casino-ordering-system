@@ -13,10 +13,10 @@ function normalizeRole(input: unknown): "admin" | "student" {
 
 async function requireAdminViaAuthMe(): Promise<{ ok: boolean; me: any }> {
   try {
-    const h = headers()
+    const h = await headers()
     const host = h.get("host") || "localhost:3000"
     const proto = h.get("x-forwarded-proto") ?? "http"
-    const cookieHeader = cookies().toString()
+    const cookieHeader = (await cookies()).toString()
     const url = `${proto}://${host}/api/auth/me`
     const res = await fetch(url, { headers: { cookie: cookieHeader } })
     if (!res.ok) return { ok: false, me: null }
@@ -28,12 +28,12 @@ async function requireAdminViaAuthMe(): Promise<{ ok: boolean; me: any }> {
   }
 }
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminViaAuthMe()
   if (!auth.ok) return NextResponse.json({ message: "No autorizado" }, { status: 401 })
 
   try {
-    const id = params.id
+    const { id } = await params
     const body = await req.json()
 
     // Reset de contraseña
@@ -78,12 +78,12 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   }
 }
 
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminViaAuthMe()
   if (!auth.ok) return NextResponse.json({ message: "No autorizado" }, { status: 401 })
 
   try {
-    await prisma.user.delete({ where: { id: params.id } })
+    await prisma.user.delete({ where: { id: (await params).id } })
     return NextResponse.json({ ok: true })
   } catch (e: any) {
     return NextResponse.json({ message: e?.message ?? "Internal error" }, { status: 500 })

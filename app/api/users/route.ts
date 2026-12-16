@@ -14,10 +14,10 @@ function normalizeRole(input: unknown): "admin" | "student" {
 // Autoriza llamando /api/auth/me con la cookie actual
 async function requireAdminViaAuthMe(): Promise<{ ok: boolean; me: any }> {
   try {
-    const h = headers()
+    const h = await headers()
     const host = h.get("host") || "localhost:3000"
     const proto = h.get("x-forwarded-proto") ?? "http"
-    const cookieHeader = cookies().toString()
+    const cookieHeader = (await cookies()).toString()
     const url = `${proto}://${host}/api/auth/me`
     const res = await fetch(url, { headers: { cookie: cookieHeader } })
     if (!res.ok) return { ok: false, me: null }

@@ -6,10 +6,10 @@ import { cookies, headers } from "next/headers"
 
 async function requireAdmin() {
   try {
-    const h = headers()
+    const h = await headers()
     const host = h.get("host") || "localhost:3000"
     const proto = h.get("x-forwarded-proto") ?? "http"
-    const cookieHeader = cookies().toString()
+    const cookieHeader = (await cookies()).toString()
     const res = await fetch(`${proto}://${host}/api/auth/me`, {
       headers: { cookie: cookieHeader },
       cache: "no-store",
@@ -22,13 +22,13 @@ async function requireAdmin() {
   }
 }
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin()
   if (!auth.ok)
     return NextResponse.json({ message: "No autorizado" }, { status: 401 })
 
   try {
-    const id = params.id
+    const { id } = await params
     const body = await req.json()
     const fields: string[] = []
     const values: any[] = []

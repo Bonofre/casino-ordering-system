@@ -13,8 +13,8 @@ interface SafeUser {
   role: Role
 }
 
-function getCookie(name: string): string | null {
-  return cookies().get(name)?.value ?? null
+async function getCookie(name: string): Promise<string | null> {
+  return (await cookies()).get(name)?.value ?? null
 }
 
 export async function GET() {
@@ -23,9 +23,9 @@ export async function GET() {
     // 1) te_user_id (ID en BD)
     // 2) te_user_email (email en BD)
     // 3) x-demo-user (JSON demo con email) -> se usa solo para buscar en BD y obtener datos reales
-    const userId = getCookie("te_user_id")
-    const userEmail = getCookie("te_user_email")
-    const demoJson = getCookie("x-demo-user")
+    const userId = await getCookie("te_user_id")
+    const userEmail = await getCookie("te_user_email")
+    const demoJson = await getCookie("x-demo-user")
 
     let result
 
