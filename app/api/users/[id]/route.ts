@@ -2,7 +2,7 @@
 export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { db } from "@/lib/db"
 import bcrypt from "bcryptjs"
 import { cookies, headers } from "next/headers"
 
@@ -40,36 +40,57 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     if (body?.action === "reset_password") {
       const temp = Math.random().toString(36).slice(-10)
       const hashed = await bcrypt.hash(temp, 10)
-      await prisma.user.update({
-        where: { id },
-        data: { password: hashed },
-      })
+      const result = await db.query(
+        `UPDATE "User" SET password = $1, "updatedAt" = NOW() WHERE id = $2 RETURNING id;`,
+        [hashed, id]
+      )
+      if (result.rows.length === 0) {
+        return NextResponse.json({ message: "Usuario no encontrado" }, { status: 404 })
+      }
       return NextResponse.json({ tempPassword: temp })
     }
 
     // Cambiar rol
     if (body?.role) {
       const roleNorm = normalizeRole(body.role)
-      const updated = await prisma.user.update({
-        where: { id },
-        data: { role: roleNorm as any },
-        select: { id: true, email: true, name: true, studentId: true, role: true },
-      })
-      return NextResponse.json({ ...updated, role: normalizeRole((updated as any).role) })
+      const result = await db.query(
+        `UPDATE "User" SET role = $1, "updatedAt" = NOW()
+         WHERE id = $2
+         RETURNING id, email, name, "studentId", role;`,
+        [roleNorm, id]
+      )
+      if (result.rows.length === 0) {
+        return NextResponse.json({ message: "Usuario no encontrado" }, { status: 404 })
+      }
+      const updated = result.rows[0]
+      return NextResponse.json({ ...updated, role: normalizeRole(updated.role) })
     }
 
     // Actualizar nombre / studentId
-    const patchData: any = {}
-    if (typeof body?.name === "string") patchData.name = body.name.trim() || null
-    if (typeof body?.studentId === "string") patchData.studentId = body.studentId.trim() || null
+    const fields: string[] = []
+    const values: any[] = []
+    if (typeof body?.name === "string") {
+      values.push(body.name.trim() || null)
+      fields.push(`name = $${values.length}`)
+    }
+    if (typeof body?.studentId === "string") {
+      values.push(body.studentId.trim() || null)
+      fields.push(`"studentId" = $${values.length}`)
+    }
 
-    if (Object.keys(patchData).length > 0) {
-      const updated = await prisma.user.update({
-        where: { id },
-        data: patchData as any,
-        select: { id: true, email: true, name: true, studentId: true, role: true },
-      })
-      return NextResponse.json({ ...updated, role: normalizeRole((updated as any).role) })
+    if (fields.length > 0) {
+      values.push(id)
+      const result = await db.query(
+        `UPDATE "User" SET ${fields.join(", ")}, "updatedAt" = NOW()
+         WHERE id = $${values.length}
+         RETURNING id, email, name, "studentId", role;`,
+        values
+      )
+      if (result.rows.length === 0) {
+        return NextResponse.json({ message: "Usuario no encontrado" }, { status: 404 })
+      }
+      const updated = result.rows[0]
+      return NextResponse.json({ ...updated, role: normalizeRole(updated.role) })
     }
 
     return NextResponse.json({ message: "Nada para actualizar" }, { status: 400 })
@@ -83,7 +104,10 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   if (!auth.ok) return NextResponse.json({ message: "No autorizado" }, { status: 401 })
 
   try {
-    await prisma.user.delete({ where: { id: params.id } })
+    const result = await db.query(`DELETE FROM "User" WHERE id = $1 RETURNING id;`, [params.id])
+    if (result.rows.length === 0) {
+      return NextResponse.json({ message: "Usuario no encontrado" }, { status: 404 })
+    }
     return NextResponse.json({ ok: true })
   } catch (e: any) {
     return NextResponse.json({ message: e?.message ?? "Internal error" }, { status: 500 })

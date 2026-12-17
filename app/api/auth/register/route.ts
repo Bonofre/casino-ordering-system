@@ -16,7 +16,7 @@ export async function POST(req: Request) {
       `SELECT id FROM "User" WHERE LOWER(email) = LOWER($1) LIMIT 1;`,
       [email]
     )
-    if (existing.rowCount > 0) {
+    if (existing.rows.length > 0) {
       return NextResponse.json({ message: "El usuario ya existe" }, { status: 409 })
     }
 

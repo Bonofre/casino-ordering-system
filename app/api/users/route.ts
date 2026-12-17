@@ -2,7 +2,7 @@
 export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { db } from "@/lib/db"
 import bcrypt from "bcryptjs"
 import { cookies, headers } from "next/headers"
 
@@ -34,14 +34,15 @@ export async function GET() {
   if (!auth.ok) return NextResponse.json({ message: "No autorizado" }, { status: 401 })
 
   try {
-    const users = await prisma.user.findMany({
-      select: { id: true, email: true, name: true, studentId: true, role: true },
-      orderBy: { email: "asc" },
-    })
+    const result = await db.query(
+      `SELECT id, email, name, "studentId", role
+       FROM "User"
+       ORDER BY email ASC;`
+    )
 
-    const normalized = users.map((u) => ({
+    const normalized = result.rows.map((u: any) => ({
       ...u,
-      role: normalizeRole((u as any).role),
+      role: normalizeRole(u.role),
       studentId: u.studentId ?? null,
     }))
 
@@ -70,24 +71,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Email/clave inválidos" }, { status: 400 })
     }
 
-    const existing = await prisma.user.findUnique({ where: { email } })
-    if (existing) return NextResponse.json({ message: "Email ya registrado" }, { status: 409 })
+    const existing = await db.query(
+      `SELECT id FROM "User" WHERE LOWER(email) = LOWER($1) LIMIT 1;`,
+      [email]
+    )
+    if (existing.rows.length > 0) return NextResponse.json({ message: "Email ya registrado" }, { status: 409 })
 
     const hashed = await bcrypt.hash(password, 10)
 
-    const created = await prisma.user.create({
-      data: {
-        email,
-        name,
-        studentId,
-        role: roleNorm as any, // por enum Role de Prisma
-        password: hashed,
-      } as any,
-      select: { id: true, email: true, name: true, studentId: true, role: true },
-    })
+    const result = await db.query(
+      `INSERT INTO "User" (id, email, name, "studentId", role, password, "createdAt", "updatedAt")
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, NOW(), NOW())
+       RETURNING id, email, name, "studentId", role;`,
+      [email, name, studentId, roleNorm, hashed]
+    )
+    const created = result.rows[0]
 
     return NextResponse.json(
-      { ...created, role: normalizeRole((created as any).role) },
+      { ...created, role: normalizeRole(created.role) },
       { status: 201 },
     )
   } catch (e: any) {
