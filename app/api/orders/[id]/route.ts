@@ -1,8 +1,12 @@
 // app/api/orders/[id]/route.ts
 import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
+import { requireUser, STAFF } from "@/lib/session"
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+  const auth = await requireUser(STAFF)
+  if (auth.error) return auth.error
+
   const orderId = params.id
 
   try {

@@ -1,6 +1,7 @@
 // app/api/payments/junaeb/confirm/route.ts
 import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
+import { requireUser, STAFF } from "@/lib/session"
 
 // Espera un JSON como:
 // {
@@ -10,6 +11,9 @@ import { db } from "@/lib/db"
 //   "amount": 5990               // opcional
 // }
 export async function POST(req: Request) {
+  const auth = await requireUser(STAFF)
+  if (auth.error) return auth.error
+
   try {
     const data = (await req.json()) as {
       orderNumber?: string

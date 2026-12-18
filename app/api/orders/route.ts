@@ -1,6 +1,7 @@
 // app/api/orders/route.ts
 import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
+import { hasRole, requireUser, STAFF } from "@/lib/session"
 
 type OrderStatus = "confirmed" | "preparing" | "ready" | "completed" | "cancelled"
 type PaymentStatus = "pending" | "paid" | "failed" | "refunded"
@@ -15,7 +16,6 @@ interface CreateOrderItem {
 }
 
 interface CreateOrderBody {
-  userId: string
   items: CreateOrderItem[]
   paymentMethod?: PaymentMethod
   specialInstructions?: string | null
@@ -39,8 +39,16 @@ function makeOrderNumber(d = new Date()) {
 }
 
 export async function GET(req: Request) {
+  const auth = await requireUser()
+  if (auth.error) return auth.error
+
   const { searchParams } = new URL(req.url)
   const userId = searchParams.get("userId")
+
+  // Cada estudiante ve solo sus pedidos; el listado del día es del personal
+  if (userId !== String(auth.user.id) && !hasRole(auth.user, STAFF)) {
+    return NextResponse.json({ message: "No autorizado" }, { status: 403 })
+  }
 
   try {
     if (userId) {
@@ -153,10 +161,13 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireUser()
+  if (auth.error) return auth.error
+
   try {
     const body = (await req.json()) as CreateOrderBody
 
-    if (!body?.userId || !Array.isArray(body.items) || body.items.length === 0) {
+    if (!Array.isArray(body?.items) || body.items.length === 0) {
       return NextResponse.json({ message: "Faltan datos de la orden" }, { status: 400 })
     }
 
@@ -294,7 +305,7 @@ export async function POST(req: Request) {
                $5::"PaymentStatus", $6, $7, $8, NOW(), $9)
        RETURNING *`,
       [
-        body.userId,
+        auth.user.id,          // siempre el usuario de la sesión
         orderNumber,
         total,
         status,                // enum "OrderStatus"

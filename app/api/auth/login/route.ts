@@ -1,7 +1,7 @@
 // app/api/auth/login/route.ts
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
 import { db } from "@/lib/db"
+import { startSession } from "@/lib/session"
 import bcrypt from "bcryptjs"
 
 type Role = "admin" | "student" | "cashier" | "guest"
@@ -51,29 +51,8 @@ export async function POST(req: Request) {
       role: row.role as Role,
     }
 
-    // 4) Setea cookies de sesión (httpOnly)
-    const isProd = process.env.NODE_ENV === "production"
-    const jar = cookies()
-
-    // Principal: ID (lo que usará /api/auth/me)
-    jar.set("te_user_id", user.id, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: isProd,
-      path: "/",
-      // opcional: expires o maxAge
-    })
-
-    // Apoyo: email (útil si alguna vez cambias el flujo)
-    jar.set("te_user_email", user.email, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: isProd,
-      path: "/",
-    })
-
-    // Limpia cookie demo si existiera
-    jar.set("x-demo-user", "", { path: "/", httpOnly: true, maxAge: 0 })
+    // 4) Inicia la sesión (cookie httpOnly firmada)
+    await startSession(user.id)
 
     return NextResponse.json({ user })
   } catch (err) {

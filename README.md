@@ -39,13 +39,14 @@ flowchart LR
 ```
 
 - **API REST** con rutas para autenticación, pedidos, menú del día, pagos, calificaciones y analítica.
-- Contraseñas protegidas con **bcrypt**.
+- Contraseñas protegidas con **bcrypt** y sesión en una **cookie firmada** (HMAC); cada ruta valida el rol en el servidor.
 - Interfaz con **Tailwind CSS** y componentes accesibles de **shadcn/ui** (Radix).
 
 ## 🚀 Levantarlo
 
 ```bash
 cp .env.example .env        # DATABASE_URL=postgresql://usuario:clave@localhost:5432/casino_online
+                            # SESSION_SECRET=<salida de: openssl rand -hex 32>
 npm install
 npm run seed:menu           # opcional: carga un menú de ejemplo
 npm run dev

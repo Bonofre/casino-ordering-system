@@ -1,8 +1,12 @@
 // app/api/order-ratings/route.ts
 import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
+import { hasRole, requireUser, STAFF } from "@/lib/session"
 
 export async function GET(req: Request) {
+  const auth = await requireUser()
+  if (auth.error) return auth.error
+
   try {
     const { searchParams } = new URL(req.url)
     const userId = searchParams.get("userId")
@@ -15,6 +19,11 @@ export async function GET(req: Request) {
       )
     }
 
+    const isStaff = hasRole(auth.user, STAFF)
+    if (userId && userId !== String(auth.user.id) && !isStaff) {
+      return NextResponse.json({ message: "No autorizado" }, { status: 403 })
+    }
+
     let rows
 
     if (orderId) {
@@ -24,7 +33,9 @@ export async function GET(req: Request) {
          WHERE "orderId" = $1`,
         [orderId]
       )
-      rows = result.rows
+      rows = isStaff
+        ? result.rows
+        : result.rows.filter((r: any) => String(r.userId) === String(auth.user.id))
     } else {
       const result = await db.query(
         `SELECT id, "orderId", "userId", score, comment, "createdAt", "updatedAt"
@@ -46,18 +57,20 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireUser()
+  if (auth.error) return auth.error
+
   try {
     const body = await req.json()
-    const { orderId, userId, score, comment } = body as {
+    const { orderId, score, comment } = body as {
       orderId?: string
-      userId?: string
       score?: number
       comment?: string | null
     }
 
-    if (!orderId || !userId || typeof score !== "number") {
+    if (!orderId || typeof score !== "number") {
       return NextResponse.json(
-        { message: "orderId, userId y score son obligatorios" },
+        { message: "orderId y score son obligatorios" },
         { status: 400 }
       )
     }
@@ -67,6 +80,15 @@ export async function POST(req: Request) {
         { message: "score debe estar entre 1 y 5" },
         { status: 400 }
       )
+    }
+
+    // Solo se puede calificar un pedido propio
+    const own = await db.query(
+      `SELECT id FROM "Order" WHERE id = $1 AND "userId" = $2 LIMIT 1`,
+      [orderId, auth.user.id]
+    )
+    if (own.rows.length === 0) {
+      return NextResponse.json({ message: "Pedido no encontrado" }, { status: 404 })
     }
 
     const result = await db.query(
@@ -80,7 +102,7 @@ export async function POST(req: Request) {
         "updatedAt" = now()
       RETURNING id, "orderId", "userId", score, comment, "createdAt", "updatedAt"
       `,
-      [orderId, userId, score, comment ?? null]
+      [orderId, auth.user.id, score, comment ?? null]
     )
 
     return NextResponse.json(result.rows[0])

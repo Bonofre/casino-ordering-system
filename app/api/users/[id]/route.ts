@@ -3,34 +3,17 @@ export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
+import { requireUser } from "@/lib/session"
 import bcrypt from "bcryptjs"
-import { cookies, headers } from "next/headers"
 
 function normalizeRole(input: unknown): "admin" | "student" {
   const s = String(input ?? "").toLowerCase()
   return s === "admin" ? "admin" : "student"
 }
 
-async function requireAdminViaAuthMe(): Promise<{ ok: boolean; me: any }> {
-  try {
-    const h = headers()
-    const host = h.get("host") || "localhost:3000"
-    const proto = h.get("x-forwarded-proto") ?? "http"
-    const cookieHeader = cookies().toString()
-    const url = `${proto}://${host}/api/auth/me`
-    const res = await fetch(url, { headers: { cookie: cookieHeader } })
-    if (!res.ok) return { ok: false, me: null }
-    const me = await res.json()
-    const isAdmin = normalizeRole((me as any)?.role) === "admin"
-    return { ok: isAdmin, me }
-  } catch {
-    return { ok: false, me: null }
-  }
-}
-
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
-  const auth = await requireAdminViaAuthMe()
-  if (!auth.ok) return NextResponse.json({ message: "No autorizado" }, { status: 401 })
+  const auth = await requireUser(["admin"])
+  if (auth.error) return auth.error
 
   try {
     const id = params.id
@@ -100,8 +83,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 }
 
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
-  const auth = await requireAdminViaAuthMe()
-  if (!auth.ok) return NextResponse.json({ message: "No autorizado" }, { status: 401 })
+  const auth = await requireUser(["admin"])
+  if (auth.error) return auth.error
 
   try {
     const result = await db.query(`DELETE FROM "User" WHERE id = $1 RETURNING id;`, [params.id])
