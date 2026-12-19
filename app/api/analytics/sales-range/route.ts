@@ -1,7 +1,11 @@
 import { db } from "@/lib/db"
+import { requireUser } from "@/lib/session"
 import { NextResponse } from "next/server"
 
 export async function POST(req: Request) {
+  const auth = await requireUser(["admin"])
+  if (auth.error) return auth.error
+
   try {
     const { startDate, endDate } = await req.json()
 

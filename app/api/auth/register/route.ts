@@ -1,6 +1,7 @@
 // app/api/auth/register/route.ts
 import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
+import { startSession } from "@/lib/session"
 import bcrypt from "bcryptjs"
 
 export async function POST(req: Request) {
@@ -33,17 +34,13 @@ export async function POST(req: Request) {
 
     const user = result.rows[0]
 
-    // Puedes dejar una cookie para mantener sesión después del registro
-    const res = NextResponse.json({
+    // Deja la sesión iniciada después del registro
+    await startSession(user.id)
+
+    return NextResponse.json({
       message: "Usuario registrado correctamente",
       user,
     })
-    res.headers.set(
-      "Set-Cookie",
-      `te_user_id=${user.id}; Path=/; HttpOnly; SameSite=Lax`
-    )
-
-    return res
   } catch (err) {
     console.error("❌ Error en /api/auth/register:", err)
     return NextResponse.json({ message: "Error interno del servidor" }, { status: 500 })

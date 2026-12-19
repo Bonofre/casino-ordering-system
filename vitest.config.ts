@@ -7,5 +7,6 @@ export default defineConfig({
   },
   test: {
     include: ["tests/**/*.test.ts"],
+    env: { SESSION_SECRET: "secreto-de-prueba-de-al-menos-32-caracteres" },
   },
 })

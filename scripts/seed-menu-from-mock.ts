@@ -1,7 +1,7 @@
 // Carga el menú de ejemplo (lib/data.ts) como menú de hoy.
 // Uso: npm run seed:menu  |  npm run seed:menu:30
 import { existsSync } from "node:fs"
-import { PrismaClient } from "@prisma/client"
+import { Pool } from "pg"
 import { mockMenuItems } from "../lib/data"
 
 if (existsSync(".env")) process.loadEnvFile(".env")
@@ -13,31 +13,28 @@ if (!Number.isInteger(limit) || limit < 1) {
   process.exit(1)
 }
 
-const prisma = new PrismaClient()
+const db = new Pool({ connectionString: process.env.DATABASE_URL })
 
 async function main() {
   // Misma fecha (UTC) que usa /api/menu-day por defecto
-  const dayDate = new Date(new Date().toISOString().slice(0, 10))
-  const day = await prisma.menuDay.upsert({ where: { dayDate }, create: { dayDate }, update: {} })
+  const today = new Date().toISOString().slice(0, 10)
+  await db.query(`INSERT INTO "MenuDay" ("dayDate") VALUES ($1::date) ON CONFLICT DO NOTHING`, [today])
+  const { rows: days } = await db.query(`SELECT id FROM "MenuDay" WHERE "dayDate"::date = $1::date LIMIT 1`, [today])
+  const menuDayId = days[0].id
 
   // No duplica los productos que ya están en el menú de hoy
-  const existing = await prisma.menuItem.findMany({ where: { menuDayId: day.id }, select: { name: true } })
-  const names = new Set(existing.map((i) => i.name))
+  const { rows: existing } = await db.query(`SELECT name FROM "MenuItem" WHERE "menuDayId" = $1`, [menuDayId])
+  const names = new Set(existing.map((r) => r.name))
   const items = mockMenuItems.slice(0, limit).filter((i) => !names.has(i.name))
 
-  const { count } = await prisma.menuItem.createMany({
-    data: items.map((i) => ({
-      menuDayId: day.id,
-      name: i.name,
-      description: i.description,
-      category: i.category,
-      price: i.price,
-      image: i.image,
-      available: i.available ?? true,
-      ingredients: i.ingredients ?? [],
-    })),
-  })
-  console.log(`Menú de hoy: ${count} productos agregados, ${names.size} ya existían`)
+  for (const i of items) {
+    await db.query(
+      `INSERT INTO "MenuItem" ("menuDayId", name, description, category, price, image, available, ingredients)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [menuDayId, i.name, i.description ?? null, i.category, i.price, i.image ?? null, i.available ?? true, JSON.stringify(i.ingredients ?? [])]
+    )
+  }
+  console.log(`Menú de hoy: ${items.length} productos agregados, ${names.size} ya existían`)
 }
 
 main()
@@ -45,4 +42,4 @@ main()
     console.error(e)
     process.exitCode = 1
   })
-  .finally(() => prisma.$disconnect())
+  .finally(() => db.end())

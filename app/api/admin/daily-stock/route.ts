@@ -1,8 +1,12 @@
 // app/api/admin/daily-stock/route.ts
 import { NextResponse } from "next/server"
 import { db } from "@/lib/db" // tu pool de node-postgres con db.query(sql, params)
+import { requireUser } from "@/lib/session"
 
 export async function POST(req: Request) {
+  const auth = await requireUser(["admin"])
+  if (auth.error) return auth.error
+
   try {
     const body = await req.json()
     const { menuItemId, date, dailyLimit } = body ?? {}

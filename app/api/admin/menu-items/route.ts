@@ -2,26 +2,7 @@ export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
-import { cookies, headers } from "next/headers"
-
-// Verifica si el usuario logueado es admin
-async function requireAdmin() {
-  try {
-    const h = await headers()
-    const host = h.get("host") || "localhost:3000"
-    const proto = h.get("x-forwarded-proto") ?? "http"
-    const cookieHeader = (await cookies()).toString()
-    const res = await fetch(`${proto}://${host}/api/auth/me`, {
-      headers: { cookie: cookieHeader },
-      cache: "no-store",
-    })
-    if (!res.ok) return { ok: false }
-    const me = await res.json()
-    return { ok: String(me?.role).toLowerCase() === "admin" }
-  } catch {
-    return { ok: false }
-  }
-}
+import { requireUser } from "@/lib/session"
 
 // Asegura que exista un registro en "MenuDay" para la fecha
 async function ensureMenuDayId(date: string) {
@@ -38,9 +19,8 @@ async function ensureMenuDayId(date: string) {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireAdmin()
-  if (!auth.ok)
-    return NextResponse.json({ message: "No autorizado" }, { status: 401 })
+  const auth = await requireUser(["admin"])
+  if (auth.error) return auth.error
 
   try {
     const body = await req.json()

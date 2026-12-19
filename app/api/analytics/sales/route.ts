@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
+import { requireUser } from "@/lib/session"
 
 function todayLocalISO() {
   const now = new Date()
@@ -10,6 +11,9 @@ function todayLocalISO() {
 }
 
 export async function GET(req: Request) {
+  const auth = await requireUser(["admin"])
+  if (auth.error) return auth.error
+
   try {
     const { searchParams } = new URL(req.url)
     const from = searchParams.get("from")

@@ -1,6 +1,7 @@
 // app/api/payments/junaeb/confirm/route.ts
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { db } from "@/lib/db"
+import { requireUser, STAFF } from "@/lib/session"
 
 // Espera un JSON como:
 // {
@@ -10,6 +11,9 @@ import { prisma } from "@/lib/prisma"
 //   "amount": 5990               // opcional
 // }
 export async function POST(req: Request) {
+  const auth = await requireUser(STAFF)
+  if (auth.error) return auth.error
+
   try {
     const data = (await req.json()) as {
       orderNumber?: string
@@ -22,9 +26,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "orderNumber requerido" }, { status: 400 })
     }
 
-    const order = await prisma.order.findFirst({
-      where: { orderNumber: data.orderNumber },
-    })
+    const found = await db.query(
+      `SELECT id FROM "Order" WHERE "orderNumber" = $1 LIMIT 1;`,
+      [data.orderNumber]
+    )
+    const order = found.rows[0]
 
     if (!order) {
       return NextResponse.json({ ok: false, error: "Orden no encontrada" }, { status: 404 })
@@ -32,29 +38,23 @@ export async function POST(req: Request) {
 
     // Rechazo desde caja/POS → usar PaymentStatus.failed y método en minúscula
     if (data.approved === false) {
-      await prisma.order.update({
-        where: { id: order.id },
-        data: {
-          status: "cancelled",       // enum OrderStatus
-          paymentStatus: "failed",   // ✅ enum PaymentStatus
-          paymentMethod: "junaeb",   // ✅ enum PaymentMethod (minúsculas)
-        },
-      })
+      await db.query(
+        `UPDATE "Order"
+         SET status = 'cancelled', "paymentStatus" = 'failed', "paymentMethod" = 'junaeb'
+         WHERE id = $1;`,
+        [order.id]
+      )
       return NextResponse.json({ ok: true, state: "failed" })
     }
 
     // Aprobación → paid + status confirmado
     if (data.approved === true) {
-      await prisma.order.update({
-        where: { id: order.id },
-        data: {
-          status: "confirmed",       // enum OrderStatus
-          paymentStatus: "paid",     // ✅ enum PaymentStatus
-          paymentMethod: "junaeb",   // ✅ enum PaymentMethod
-          // Si tienes un campo JSON para metadatos, guárdalo allí (ejemplo):
-          // paymentMeta: { provider: "JUNAEB", authCode: data.authCode, amount: data.amount }
-        },
-      })
+      await db.query(
+        `UPDATE "Order"
+         SET status = 'confirmed', "paymentStatus" = 'paid', "paymentMethod" = 'junaeb'
+         WHERE id = $1;`,
+        [order.id]
+      )
       return NextResponse.json({ ok: true, state: "paid" })
     }
 

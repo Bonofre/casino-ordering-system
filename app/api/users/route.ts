@@ -2,46 +2,29 @@
 export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { db } from "@/lib/db"
+import { requireUser } from "@/lib/session"
 import bcrypt from "bcryptjs"
-import { cookies, headers } from "next/headers"
 
 function normalizeRole(input: unknown): "admin" | "student" {
   const s = String(input ?? "").toLowerCase()
   return s === "admin" ? "admin" : "student"
 }
 
-// Autoriza llamando /api/auth/me con la cookie actual
-async function requireAdminViaAuthMe(): Promise<{ ok: boolean; me: any }> {
-  try {
-    const h = await headers()
-    const host = h.get("host") || "localhost:3000"
-    const proto = h.get("x-forwarded-proto") ?? "http"
-    const cookieHeader = (await cookies()).toString()
-    const url = `${proto}://${host}/api/auth/me`
-    const res = await fetch(url, { headers: { cookie: cookieHeader } })
-    if (!res.ok) return { ok: false, me: null }
-    const me = await res.json()
-    const isAdmin = normalizeRole((me as any)?.role) === "admin"
-    return { ok: isAdmin, me }
-  } catch {
-    return { ok: false, me: null }
-  }
-}
-
 export async function GET() {
-  const auth = await requireAdminViaAuthMe()
-  if (!auth.ok) return NextResponse.json({ message: "No autorizado" }, { status: 401 })
+  const auth = await requireUser(["admin"])
+  if (auth.error) return auth.error
 
   try {
-    const users = await prisma.user.findMany({
-      select: { id: true, email: true, name: true, studentId: true, role: true },
-      orderBy: { email: "asc" },
-    })
+    const result = await db.query(
+      `SELECT id, email, name, "studentId", role
+       FROM "User"
+       ORDER BY email ASC;`
+    )
 
-    const normalized = users.map((u) => ({
+    const normalized = result.rows.map((u: any) => ({
       ...u,
-      role: normalizeRole((u as any).role),
+      role: normalizeRole(u.role),
       studentId: u.studentId ?? null,
     }))
 
@@ -52,8 +35,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireAdminViaAuthMe()
-  if (!auth.ok) return NextResponse.json({ message: "No autorizado" }, { status: 401 })
+  const auth = await requireUser(["admin"])
+  if (auth.error) return auth.error
 
   try {
     const body = await req.json()
@@ -70,24 +53,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Email/clave inválidos" }, { status: 400 })
     }
 
-    const existing = await prisma.user.findUnique({ where: { email } })
-    if (existing) return NextResponse.json({ message: "Email ya registrado" }, { status: 409 })
+    const existing = await db.query(
+      `SELECT id FROM "User" WHERE LOWER(email) = LOWER($1) LIMIT 1;`,
+      [email]
+    )
+    if (existing.rows.length > 0) return NextResponse.json({ message: "Email ya registrado" }, { status: 409 })
 
     const hashed = await bcrypt.hash(password, 10)
 
-    const created = await prisma.user.create({
-      data: {
-        email,
-        name,
-        studentId,
-        role: roleNorm as any, // por enum Role de Prisma
-        password: hashed,
-      } as any,
-      select: { id: true, email: true, name: true, studentId: true, role: true },
-    })
+    const result = await db.query(
+      `INSERT INTO "User" (id, email, name, "studentId", role, password, "createdAt", "updatedAt")
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, NOW(), NOW())
+       RETURNING id, email, name, "studentId", role;`,
+      [email, name, studentId, roleNorm, hashed]
+    )
+    const created = result.rows[0]
 
     return NextResponse.json(
-      { ...created, role: normalizeRole((created as any).role) },
+      { ...created, role: normalizeRole(created.role) },
       { status: 201 },
     )
   } catch (e: any) {
