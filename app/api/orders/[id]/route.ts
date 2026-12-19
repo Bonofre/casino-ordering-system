@@ -3,11 +3,11 @@ import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { requireUser, STAFF } from "@/lib/session"
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireUser(STAFF)
   if (auth.error) return auth.error
 
-  const orderId = params.id
+  const { id: orderId } = await params
 
   try {
     const patch = await req.json()

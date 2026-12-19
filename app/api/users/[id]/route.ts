@@ -11,12 +11,12 @@ function normalizeRole(input: unknown): "admin" | "student" {
   return s === "admin" ? "admin" : "student"
 }
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireUser(["admin"])
   if (auth.error) return auth.error
 
   try {
-    const id = params.id
+    const { id } = await params
     const body = await req.json()
 
     // Reset de contraseña
@@ -82,12 +82,12 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   }
 }
 
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireUser(["admin"])
   if (auth.error) return auth.error
 
   try {
-    const result = await db.query(`DELETE FROM "User" WHERE id = $1 RETURNING id;`, [params.id])
+    const result = await db.query(`DELETE FROM "User" WHERE id = $1 RETURNING id;`, [(await params).id])
     if (result.rows.length === 0) {
       return NextResponse.json({ message: "Usuario no encontrado" }, { status: 404 })
     }

@@ -48,6 +48,7 @@ flowchart LR
 cp .env.example .env        # DATABASE_URL=postgresql://usuario:clave@localhost:5432/casino_online
                             # SESSION_SECRET=<salida de: openssl rand -hex 32>
 npm install
+psql "postgresql://usuario:clave@localhost:5432/casino_online" -f db/schema.sql   # solo en una base vacía
 npm run seed:menu           # opcional: carga un menú de ejemplo
 npm run dev
 ```

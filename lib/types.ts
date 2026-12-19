@@ -18,6 +18,16 @@ description?: string
 price: number
 category: string
 image?: string
+available?: boolean
+ingredients?: string[]
+}
+
+
+export interface DailyMenu {
+id: string
+date: string
+items: MenuItem[]
+isActive: boolean
 }
 
 
