@@ -9,7 +9,7 @@ const COOKIE_NAME = "session"
 function publicUser(u: {
   id: string
   email: string
-  name: string
+  name: string | null
   studentId: string | null
   role: string
   createdAt: Date
@@ -17,7 +17,7 @@ function publicUser(u: {
   return {
     id: u.id,
     email: u.email,
-    name: u.name,
+    name: u.name ?? "",
     studentId: u.studentId ?? "",
     role: u.role === "admin" ? "admin" : "student",
     createdAt: u.createdAt,

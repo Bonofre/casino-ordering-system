@@ -46,7 +46,8 @@ flowchart LR
 
 ```bash
 cp .env.example .env        # DATABASE_URL=postgresql://usuario:clave@localhost:5432/casino_online
-npm install
+npm install                 # también genera el cliente de Prisma
+npm run db:push             # crea las tablas en una base vacía
 npm run seed:menu           # opcional: carga un menú de ejemplo
 npm run dev
 ```
