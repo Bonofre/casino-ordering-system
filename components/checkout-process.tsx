@@ -79,18 +79,15 @@ export function CheckoutProcess({ cartItems, user, onOrderComplete, onBack }: Ch
           : "/api/payments/qr/confirm",
     })
 
-  // Base del payload para crear orden (AHORA incluye snapshots name/price)
+  // Base del payload para crear orden
   const newOrderPayloadBase = useMemo(
     () => ({
       userId: user.id,
       specialInstructions: specialInstructions || undefined,
       items: cartItems.map((item) => ({
-        menuItemId: item.menuItem.id,                         // puede ser uuid o no; el backend lo maneja
+        menuItemId: item.menuItem.id,                         // el servidor toma nombre y precio de la base
         quantity: item.quantity,
         specialInstructions: item.specialInstructions || undefined,
-        // --- Snapshots obligatorios para que el backend siempre pueda guardar:
-        name: item.menuItem.name,
-        price: Number(item.menuItem.price),
       })),
     }),
     [user.id, specialInstructions, cartItems]
@@ -125,7 +122,10 @@ export function CheckoutProcess({ cartItems, user, onOrderComplete, onBack }: Ch
         body: JSON.stringify(payloadToSend),
       })
 
-      if (!res.ok) throw new Error("No se pudo crear la orden en el servidor")
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        throw new Error(data?.message ?? "No se pudo guardar el pedido. Intenta nuevamente.")
+      }
 
       const savedOrder: Order = await res.json()
       setCompletedOrder(savedOrder)
@@ -138,10 +138,11 @@ export function CheckoutProcess({ cartItems, user, onOrderComplete, onBack }: Ch
       })
     } catch (err) {
       console.error(err)
-      setPaymentError("Error al guardar el pedido en el servidor")
+      const message = err instanceof Error ? err.message : "No se pudo guardar el pedido. Intenta nuevamente."
+      setPaymentError(message)
       toast({
         title: "Error",
-        description: "No se pudo guardar el pedido. Intenta nuevamente.",
+        description: message,
         variant: "destructive",
       })
     } finally {

@@ -62,8 +62,9 @@ describe("POST /api/orders", () => {
     expect((await res.json()).total).toBe(8000)
   })
 
-  it("rechaza un producto desconocido sin nombre ni precio", async () => {
-    expect((await post({ items: [{ menuItemId: "nada", quantity: 1 }] })).status).toBe(400)
+  it("rechaza un producto que no está en el menú, aunque traiga nombre y precio", async () => {
+    const items = [{ menuItemId: "nada", quantity: 1, name: "Cazuela", price: 1 }]
+    expect((await post({ items })).status).toBe(400)
     expect(insertOrder()).toBeUndefined()
   })
 

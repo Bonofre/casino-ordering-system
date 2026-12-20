@@ -11,8 +11,6 @@ interface CreateOrderItem {
   menuItemId?: string | number | null
   quantity: number
   specialInstructions?: string | null
-  name?: string
-  price?: number
 }
 
 interface CreateOrderBody {
@@ -182,7 +180,7 @@ export async function POST(req: Request) {
       const pricesRes = await db.query(
         `SELECT id::text AS id_text, id, name, price
          FROM "MenuItem"
-         WHERE id::text = ANY($1::text[])`,
+         WHERE id::text = ANY($1::text[]) AND available = TRUE`,
         [incomingIds]
       )
       pricesRes.rows.forEach((r: any) => {
@@ -194,9 +192,9 @@ export async function POST(req: Request) {
       })
     }
 
-    // Resolver cada ítem (con FK si existe, o con snapshots desde el cliente)
+    // Nombre y precio salen siempre de la base, nunca del cliente
     const resolved: Array<{
-      dbMenuItemId: string | null
+      dbMenuItemId: string
       nameSnapshot: string
       priceSnapshot: number
       quantity: number
@@ -217,14 +215,6 @@ export async function POST(req: Request) {
           quantity: Math.max(1, Number(it.quantity || 1)),
           specialInstructions: it.specialInstructions ?? null,
         })
-      } else if (typeof it.name === "string" && typeof it.price === "number") {
-        resolved.push({
-          dbMenuItemId: null,
-          nameSnapshot: it.name,
-          priceSnapshot: Math.max(0, Math.floor(it.price)),
-          quantity: Math.max(1, Number(it.quantity || 1)),
-          specialInstructions: it.specialInstructions ?? null,
-        })
       } else {
         missing.push({ index: idx, menuItemId: it.menuItemId })
       }
@@ -233,8 +223,7 @@ export async function POST(req: Request) {
     if (missing.length) {
       return NextResponse.json(
         {
-          message:
-            "Faltan datos para algunos ítems (no existe MenuItem en BD y no se recibieron name/price snapshot).",
+          message: "Algunos productos ya no están disponibles. Vuelve al menú y revisa tu carrito.",
           missing,
         },
         { status: 400 }
