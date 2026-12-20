@@ -1,4 +1,4 @@
-import type { MenuItem, DailyMenu } from "./types"
+import type { MenuItem } from "./types"
 
 export const mockMenuItems: MenuItem[] = [
   {
@@ -388,16 +388,6 @@ export const mockMenuItems: MenuItem[] = [
     ingredients: ["plato del día", "bebida"],
   },
 ]
-
-export const getTodayMenu = (): DailyMenu => {
-  const today = new Date().toISOString().split("T")[0]
-  return {
-    id: `menu-${today}`,
-    date: today,
-    items: mockMenuItems,
-    isActive: true,
-  }
-}
 
 export const saveToStorage = (key: string, data: any) => {
   if (typeof window !== "undefined") {

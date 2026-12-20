@@ -495,7 +495,6 @@ function ProductsAdmin() {
   const [loading, setLoading] = useState(true)
 
   const [date, setDate] = useState<string>(() => new Date().toISOString().slice(0, 10))
-  const [menuDayId, setMenuDayId] = useState<string>("")
   const [items, setItems] = useState<any[]>([])
 
   const [name, setName] = useState("")
@@ -508,13 +507,11 @@ function ProductsAdmin() {
   async function loadForDate(d: string) {
     setLoading(true)
     try {
-      const res = await fetch(`/api/menu-day?date=${d}`, { cache: "no-store" })
+      const res = await fetch(`/api/menu-day?all=1&date=${d}`, { cache: "no-store" })
       const data = await res.json()
-      setMenuDayId(data.menuDayId)
       setItems(data.items || [])
     } catch {
       setItems([])
-      setMenuDayId("")
     } finally {
       setLoading(false)
     }
@@ -525,21 +522,17 @@ function ProductsAdmin() {
   }, [date])
 
   async function createProduct() {
-    if (!menuDayId) {
-      toast({ title: "Sin día de menú", description: "No hay MenuDay para la fecha", variant: "destructive" })
-      return
-    }
     const res = await fetch("/api/admin/menu-items", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        menuDayId,
+        date,
         name,
         category,
         price: typeof price === "string" ? parseInt(price || "0") : price,
         ingredients: ingredients ? ingredients.split(",").map((s) => s.trim()).filter(Boolean) : [],
         available,
-        dailyLimit: dailyLimit === "" ? 0 : Number(dailyLimit),
+        dailyLimit: dailyLimit === "" ? null : Number(dailyLimit),
       }),
     })
     if (!res.ok) {
@@ -640,7 +633,7 @@ function ProductsAdmin() {
                       </label>
                     </td>
                     <td className="py-2 pr-4">
-                      <InlineLimitEditor value={item.dailyLimit ?? 0} onSave={(v) => updateItem(item.id, { dailyLimit: Number(v) })} />
+                      <InlineLimitEditor value={item.dailyLimit} onSave={(v) => updateItem(item.id, { dailyLimit: v })} />
                     </td>
                     <td className="py-2 pr-4">
                       {item.remaining == null ? (
@@ -666,18 +659,18 @@ function ProductsAdmin() {
   )
 }
 
-function InlineLimitEditor({ value, onSave }: { value: number; onSave: (val: number) => void }) {
-  const [v, setV] = useState<string>(String(value ?? 0))
+function InlineLimitEditor({ value, onSave }: { value: number | null; onSave: (val: number | null) => void }) {
+  const [v, setV] = useState<string>(value == null ? "" : String(value))
   const [saving, setSaving] = useState(false)
   return (
     <div className="flex items-center gap-2">
-      <Input type="number" className="w-24" value={v} onChange={(e) => setV(e.target.value)} />
+      <Input type="number" className="w-24" placeholder="Sin límite" value={v} onChange={(e) => setV(e.target.value)} />
       <Button
         disabled={saving}
         className="bg-emerald-600 disabled:opacity-50"
         onClick={async () => {
           setSaving(true)
-          await onSave(Number(v || 0))
+          await onSave(v === "" ? null : Number(v))
           setSaving(false)
         }}
       >
@@ -1066,4 +1059,4 @@ function AdminUsers() {
       </CardContent>
     </Card>
   )
-}
+}

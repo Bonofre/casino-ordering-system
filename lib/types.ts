@@ -19,6 +19,7 @@ price: number
 category: string
 image?: string
 available?: boolean
+remaining?: number | null // null = sin límite de cupo
 ingredients?: string[]
 }
 

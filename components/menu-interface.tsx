@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -8,18 +8,38 @@ import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
 import { Plus, Minus, Clock, ChefHat, Utensils, Cookie, Coffee, CupSoda, Package } from "lucide-react"
 import type { MenuItem, CartItem } from "@/lib/types"
-import { getTodayMenu } from "@/lib/data"
 import Image from "next/image"
 
 interface MenuInterfaceProps {
   onAddToCart: (item: CartItem) => void
   cartItems: CartItem[]
+  onMenuLoaded: (items: MenuItem[]) => void
 }
 
-export function MenuInterface({ onAddToCart, cartItems }: MenuInterfaceProps) {
-  const [menu] = useState(getTodayMenu())
+export function MenuInterface({ onAddToCart, cartItems, onMenuLoaded }: MenuInterfaceProps) {
+  const [items, setItems] = useState<MenuItem[]>([])
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
   const [selectedCategory, setSelectedCategory] = useState<string>("all")
   const { toast } = useToast()
+
+  const loadMenu = useCallback(async () => {
+    setStatus("loading")
+    try {
+      const res = await fetch("/api/menu-day", { cache: "no-store" })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = await res.json()
+      setItems(data.items)
+      onMenuLoaded(data.items)
+      setStatus("ready")
+    } catch (error) {
+      console.error("Error cargando el menú:", error)
+      setStatus("error")
+    }
+  }, [onMenuLoaded])
+
+  useEffect(() => {
+    loadMenu()
+  }, [loadMenu])
 
   const categories = [
     { id: "all", name: "Todo", icon: ChefHat },
@@ -34,7 +54,7 @@ export function MenuInterface({ onAddToCart, cartItems }: MenuInterfaceProps) {
   ]
 
   const filteredItems =
-    selectedCategory === "all" ? menu.items : menu.items.filter((item) => item.category === selectedCategory)
+    selectedCategory === "all" ? items : items.filter((item) => item.category === selectedCategory)
 
   const getItemQuantityInCart = (itemId: string) => {
     const cartItem = cartItems.find((item) => item.menuItem.id === itemId)
@@ -109,6 +129,8 @@ export function MenuInterface({ onAddToCart, cartItems }: MenuInterfaceProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredItems.map((item) => {
           const quantityInCart = getItemQuantityInCart(item.id)
+          const soldOut = !item.available
+          const limitReached = item.remaining != null && quantityInCart >= item.remaining
           return (
             <Card key={item.id} className="overflow-hidden">
               <CardHeader className="pb-2">
@@ -136,14 +158,21 @@ export function MenuInterface({ onAddToCart, cartItems }: MenuInterfaceProps) {
                 <Separator />
 
                 <div className="flex items-center justify-between">
-                  <span className="text-lg font-bold text-orange-600">{formatPrice(item.price)}</span>
+                  <div>
+                    <span className="text-lg font-bold text-orange-600">{formatPrice(item.price)}</span>
+                    {soldOut ? (
+                      <p className="text-xs font-medium text-red-600">Agotado</p>
+                    ) : item.remaining != null ? (
+                      <p className="text-xs text-gray-500">Quedan {item.remaining}</p>
+                    ) : null}
+                  </div>
 
                   <div className="flex items-center gap-2">
                     <Button size="icon" variant="outline" onClick={() => handleDecrease(item)} disabled={quantityInCart === 0}>
                       <Minus className="h-4 w-4" />
                     </Button>
                     <Badge variant="secondary">{quantityInCart}</Badge>
-                    <Button size="icon" className="bg-orange-500 hover:bg-orange-600" onClick={() => handleAddToCart(item)}>
+                    <Button size="icon" className="bg-orange-500 hover:bg-orange-600" onClick={() => handleAddToCart(item)} disabled={soldOut || limitReached}>
                       <Plus className="h-4 w-4" />
                     </Button>
                   </div>
@@ -154,8 +183,21 @@ export function MenuInterface({ onAddToCart, cartItems }: MenuInterfaceProps) {
         })}
       </div>
 
-      {filteredItems.length === 0 && (
-        <div className="text-center text-sm text-gray-500 py-10">No hay items en esta categoría por ahora.</div>
+      {status === "loading" && <div className="text-center text-sm text-gray-500 py-10">Cargando el menú…</div>}
+
+      {status === "error" && (
+        <div className="text-center text-sm text-gray-500 py-10 space-y-3">
+          <p>No se pudo cargar el menú.</p>
+          <Button variant="outline" onClick={loadMenu}>
+            Reintentar
+          </Button>
+        </div>
+      )}
+
+      {status === "ready" && filteredItems.length === 0 && (
+        <div className="text-center text-sm text-gray-500 py-10">
+          {items.length === 0 ? "Todavía no hay menú publicado para hoy." : "No hay items en esta categoría por ahora."}
+        </div>
       )}
     </div>
   )

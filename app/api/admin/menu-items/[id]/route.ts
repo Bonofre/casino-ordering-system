@@ -29,6 +29,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         fields.push(`"${key}" = $${i}`)
         if (key === "ingredients") {
           values.push(JSON.stringify(body[key]))
+        } else if (key === "dailyLimit" && body[key] === null) {
+          values.push(null) // sin límite
         } else if (["price", "dailyLimit"].includes(key)) {
           values.push(Number(body[key]))
         } else {
