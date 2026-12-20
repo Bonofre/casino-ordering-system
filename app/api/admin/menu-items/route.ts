@@ -32,7 +32,7 @@ export async function POST(req: Request) {
       category = "principal",
       price = 0,
       available = true,
-      dailyLimit = 0,
+      dailyLimit = null, // null = sin límite
       ingredients = [],
       imageUrl = null,
     } = body
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
       category,
       Number(price),
       available,
-      Number(dailyLimit),
+      dailyLimit === null ? null : Number(dailyLimit),
       JSON.stringify(ingredients),
       imageUrl,
     ]
