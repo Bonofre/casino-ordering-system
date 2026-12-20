@@ -17,7 +17,8 @@ export async function GET(req: Request) {
 
   // Items disponibles
   const { rows: items } = await db.query(
-    `SELECT id, name, category, description, ingredients, price, available, image, "dailyLimit"
+    `SELECT id, name, category, description, ingredients, price, available,
+            COALESCE(image, "imageUrl") AS image, "dailyLimit"
      FROM "MenuItem" WHERE "menuDayId" = $1 AND available = TRUE ORDER BY name ASC`,
     [menuDayId]
   )
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
        SELECT md.id AS menuday_id, md."dayDate"::date AS d, (md."dayDate"::date + 1) AS d2
        FROM "MenuDay" md WHERE md.id = $1
      )
-     SELECT mi.id AS "menuItemId", COALESCE(SUM(oi.quantity),0) AS sold
+     SELECT mi.id AS "menuItemId", COALESCE(SUM(oi.quantity) FILTER (WHERE o.id IS NOT NULL),0) AS sold
      FROM "MenuItem" mi
      JOIN bounds b ON mi."menuDayId" = b.menuday_id
      LEFT JOIN "OrderItem" oi ON oi."menuItemId" = mi.id

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -13,7 +13,8 @@ import { CartSummary } from "@/components/cart-summary"
 import { CheckoutProcess } from "@/components/checkout-process"
 import { OrderHistory } from "@/components/order-history"
 import { useRouter } from "next/navigation"
-import type { User, CartItem, Order } from "@/lib/types"
+import { clampQuantity, syncCart } from "@/lib/cart"
+import type { User, CartItem, MenuItem, Order } from "@/lib/types"
 
 export default function HomePage() {
   const [user, setUser] = useState<User | null>(null)
@@ -394,7 +395,15 @@ function MainApp({ user, onLogout }: { user: User; onLogout: () => void }) {
     } catch { }
   }, [cartItems, user.id])
 
+  const handleMenuLoaded = useCallback((menu: MenuItem[]) => {
+    setCartItems((prevItems) => syncCart(prevItems, menu))
+  }, [])
+
   const handleAddToCart = (newItem: CartItem) => {
+    if (newItem.quantity <= 0) {
+      handleRemoveItem(newItem.menuItem.id)
+      return
+    }
     setCartItems((prevItems) => {
       const existingItemIndex = prevItems.findIndex((item) => item.menuItem.id === newItem.menuItem.id)
       if (existingItemIndex >= 0) {
@@ -412,7 +421,9 @@ function MainApp({ user, onLogout }: { user: User; onLogout: () => void }) {
       handleRemoveItem(itemId)
       return
     }
-    setCartItems((prevItems) => prevItems.map((item) => (item.menuItem.id === itemId ? { ...item, quantity } : item)))
+    setCartItems((prevItems) => prevItems.map((item) => 
+      item.menuItem.id === itemId ? { ...item, quantity: clampQuantity(item.menuItem, quantity) } : item
+    ))
   }
 
   const handleRemoveItem = (itemId: string) => {
@@ -523,7 +534,7 @@ function MainApp({ user, onLogout }: { user: User; onLogout: () => void }) {
         {currentView === "menu" && (
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
             <div className="lg:col-span-3">
-              <MenuInterface onAddToCart={handleAddToCart} cartItems={cartItems} />
+              <MenuInterface onAddToCart={handleAddToCart} cartItems={cartItems} onMenuLoaded={handleMenuLoaded} />
             </div>
             <div className="lg:col-span-1">
               <CartSummary
